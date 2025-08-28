@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Modern BBA Course Tracker</title>
+<style>
+  :root{
+    --bg:#0f1724; /* deep navy background */
+    --card:#0b1220; /* slightly lighter */
+    --muted:#91a1b8;
+    --glass: rgba(255,255,255,0.03);
+    --shadow: 0 8px 30px rgba(2,6,23,0.6);
+    --radius:14px;
+
+    --c-ged: linear-gradient(90deg,#2b9edb,#3fb1f3);
+    --c-core: linear-gradient(90deg,#ffb86b,#ff8a4b);
+    --c-school: linear-gradient(90deg,#4fd7a4,#26c281);
+    --c-major: linear-gradient(90deg,#ff6b80,#ff3a5a);
+    --c-elective: linear-gradient(90deg,#a08cff,#7b6bff);
+
+    --glass-2: rgba(255,255,255,0.02);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial; background:var(--bg); color:#e6eef6; -webkit-font-smoothing:antialiased;
+    padding:20px;
+  }
+
+  .wrap{max-width:1200px; margin:0 auto; display:grid; grid-template-columns: 1fr 360px; gap:18px; align-items:start}
+  @media(max-width:980px){.wrap{grid-template-columns:1fr}}
+
+  header{display:flex; align-items:center; gap:12px; margin-bottom:12px}
+  .logo{width:56px; height:56px; border-radius:12px; background:linear-gradient(135deg,#111827,#0b1220); display:flex; align-items:center; justify-content:center; font-weight:800; letter-spacing:0.6px}
+  header h1{margin:0; font-size:20px}
+  header p{margin:0; color:var(--muted); font-size:13px}
+
+  /* left column cards grid */
+  .cards{display:grid; gap:12px}
+  @media(min-width:1200px){.cards{grid-template-columns: 1fr 1fr}}
+
+  .card{background:var(--card); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.02)}
+  .card .head{display:flex; justify-content:space-between; align-items:center; gap:10px}
+  .card h3{margin:0; font-size:15px}
+  .sub{color:var(--muted); font-size:13px}
+
+  .course-list{margin-top:10px; display:grid; gap:8px; max-height:320px; overflow:auto; padding-right:6px}
+  .course{display:flex; gap:12px; align-items:center; padding:8px; border-radius:10px; transition:background .18s}
+  .course:hover{background:var(--glass-2)}
+  .course input{width:18px; height:18px}
+  .course label{cursor:pointer}
+
+  .progress-line{height:10px; background:linear-gradient(90deg,#071022, rgba(255,255,255,0.02)); border-radius:999px; overflow:hidden}
+  .progress-line > i{display:block; height:100%; width:0%; border-radius:999px}
+
+  /* color swatches per card */
+  .sw-ged .progress-line > i{background:var(--c-ged)}
+  .sw-core .progress-line > i{background:var(--c-core)}
+  .sw-school .progress-line > i{background:var(--c-school)}
+  .sw-major .progress-line > i{background:var(--c-major)}
+  .sw-elective .progress-line > i{background:var(--c-elective)}
+
+  /* right panel */
+  .right{position:sticky; top:20px}
+  .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:14px; padding:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.02)}
+  .big-circle{width:170px; height:170px; display:flex; align-items:center; justify-content:center; margin:12px auto}
+  .big-circle svg{transform:rotate(-90deg)}
+  .pct{font-size:28px; font-weight:700}
+  .meta{display:flex; gap:8px; justify-content:center; margin-top:8px}
+  .chip{background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:999px; font-size:13px}
+
+  .controls{display:flex; gap:8px; margin-top:12px; flex-wrap:wrap}
+  .btn{background:transparent; color:var(--muted); padding:8px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.03); cursor:pointer}
+  .btn.primary{background:linear-gradient(90deg,#2b9edb,#3fb1f3); color:#041025; font-weight:700; border:none}
+
+  footer{color:var(--muted); font-size:12px; margin-top:14px; text-align:center}
+
+  /* search */
+  .search{display:flex; gap:8px; align-items:center; background:rgba(255,255,255,0.02); padding:8px; border-radius:10px}
+  .search input{background:transparent; border:0; outline:0; color:inherit}
+
+  /* small responsive tweaks */
+  @media(max-width:600px){
+    .big-circle{width:130px;height:130px}
+    .wrap{padding:8px}
+  }
+
+  /* subtle animations */
+  .bar-anim{transition:width .6s cubic-bezier(.2,.9,.2,1)}
+  .pct-anim{transition:transform .35s ease}
+</style>
+</head>
+<body>
+<style>
+  .preview-warning{display:none; position:sticky; top:0; z-index:9999; background:#201a3a; color:#ffd; 
+    border:1px solid rgba(255,255,255,0.15); padding:10px 12px; border-radius:10px; margin-bottom:10px; 
+    font-size:13px; box-shadow:0 8px 30px rgba(2,6,23,0.5)}
+  .preview-warning b{color:#fff}
+  .preview-warning .row{display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+  .preview-warning button{background:#fff; color:#111; border:0; padding:8px 12px; border-radius:8px; font-weight:700; cursor:pointer}
+</style>
+<div class="preview-warning" id="previewWarning">
+<div class="row">
+<div>Saving is <b>disabled</b> in this preview (e.g., WhatsApp). Download the file and open it in <b>Chrome/Safari</b> to enable Save/Export and the live progress panel.</div>
+<button id="howToOpenBtn">How?</button>
+</div>
+</div>
+<div class="wrap">
+<div>
+<header>
+<div class="logo">BBA</div>
+<div>
+<h1>Modern BBA Course Tracker</h1>
+<p>Mark completed courses • Progress saved locally in your browser</p>
+</div>
+</header>
+<div class="search card" style="margin-bottom:12px">
+<svg fill="none" height="18" style="opacity:0.9" viewbox="0 0 24 24" width="18"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></circle></svg>
+<input id="searchInput" placeholder="Search courses (e.g. MGT-212)"/>
+</div>
+<noscript>
+<div style="margin:12px 0; padding:10px; border-radius:10px; background:rgba(255,255,255,0.06); color:#ffe; font-size:13px;">
+    Tip: This is a preview without JavaScript (like inside WhatsApp). You can still tick boxes here,
+    but to save your progress, open this file in a browser (Chrome/Safari) and use the buttons.
+  </div>
+</noscript>
+<div class="cards">
+<!-- GED -->
+<section class="card sw-ged">
+<div class="head">
+<div>
+<h3>📘 GED Courses</h3>
+<div class="sub">36 credits — pick required choices where noted</div>
+</div>
+<div style="text-align:right">
+<div class="sub">Done <strong id="gedDone">0</strong>/<span id="gedTotal">14</span></div>
+<div class="sub" style="font-size:12px">% <span id="gedPct">0</span></div>
+</div>
+</div>
+<div class="course-list" id="gedList">
+<div class="course"><input data-course="ENG-103" id="ENG-103" type="checkbox"/><label for="ENG-103">ENG-103</label></div>
+<div class="course"><input data-course="ENG-105" id="ENG-105" type="checkbox"/><label for="ENG-105">ENG-105</label></div>
+<div class="course"><input data-course="ENG-102" id="ENG-102" type="checkbox"/><label for="ENG-102">ENG-102</label></div>
+<div class="course"><input data-course="BEN-205" id="BEN-205" type="checkbox"/><label for="BEN-205">BEN-205</label></div>
+<div class="course"><input data-course="PHI-401" id="PHI-401" type="checkbox"/><label for="PHI-401">PHI-401</label></div>
+<div class="course"><input data-course="HIS-103" id="HIS-103" type="checkbox"/><label for="HIS-103">HIS-103</label></div>
+<div class="course"><input data-course="LAB-1" id="LAB-1" type="checkbox"/><label for="LAB-1">Lab 1</label></div>
+<div class="course"><input data-course="LAB-2" id="LAB-2" type="checkbox"/><label for="LAB-2">Lab 2</label></div>
+<div class="course"><input data-course="LAB-3" id="LAB-3" type="checkbox"/><label for="LAB-3">Lab 3</label></div>
+<div class="course"><input data-course="HIS-101" id="HIS-101" type="checkbox"/><label for="HIS-101">HIS-101</label></div>
+<div class="course"><input data-course="HIS-102" id="HIS-102" type="checkbox"/><label for="HIS-102">HIS-102</label></div>
+<div class="course"><input data-course="HIS-202" id="HIS-202" type="checkbox"/><label for="HIS-202">HIS-202</label></div>
+<div class="course"><input data-course="HIS-205" id="HIS-205" type="checkbox"/><label for="HIS-205">HIS-205</label></div>
+<div class="course"><input data-course="BIO-103" id="BIO-103" type="checkbox"/><label for="BIO-103">BIO-103</label></div>
+<div class="course"><input data-course="ENV-107" id="ENV-107" type="checkbox"/><label for="ENV-107">ENV-107</label></div>
+<div class="course"><input data-course="PBH-101" id="PBH-101" type="checkbox"/><label for="PBH-101">PBH-101</label></div>
+<div class="course"><input data-course="PSY-101" id="PSY-101" type="checkbox"/><label for="PSY-101">PSY-101</label></div>
+<div class="course"><input data-course="CHE-101" id="CHE-101" type="checkbox"/><label for="CHE-101">CHE-101</label></div>
+<div class="course"><input data-course="POL-101" id="POL-101" type="checkbox"/><label for="POL-101">POL-101</label></div>
+<div class="course"><input data-course="POL-104" id="POL-104" type="checkbox"/><label for="POL-104">POL-104</label></div>
+<div class="course"><input data-course="PAD-201" id="PAD-201" type="checkbox"/><label for="PAD-201">PAD-201</label></div>
+<div class="course"><input data-course="SOC-101" id="SOC-101" type="checkbox"/><label for="SOC-101">SOC-101</label></div>
+<div class="course"><input data-course="GEO-205" id="GEO-205" type="checkbox"/><label for="GEO-205">GEO-205</label></div>
+<div class="course"><input data-course="ANT-101" id="ANT-101" type="checkbox"/><label for="ANT-101">ANT-101</label></div>
+</div>
+<div style="margin-top:12px">
+<div class="progress-line"><i class="bar-anim" id="gedBar"></i></div>
+</div>
+</section>
+<!-- BBA Core -->
+<section class="card sw-core">
+<div class="head">
+<div>
+<h3>📙 BBA Core</h3>
+<div class="sub">36 credits</div>
+</div>
+<div style="text-align:right">
+<div class="sub">Done <strong id="bbaDone">0</strong>/<span id="bbaTotal">12</span></div>
+<div class="sub">% <span id="bbaPct">0</span></div>
+</div>
+</div>
+<div class="course-list" id="bbaList">
+<div class="course"><input data-course="ACT-201" id="ACT-201" type="checkbox"/><label for="ACT-201">ACT-201</label></div>
+<div class="course"><input data-course="ACT-202" id="ACT-202" type="checkbox"/><label for="ACT-202">ACT-202</label></div>
+<div class="course"><input data-course="MGT-212" id="MGT-212" type="checkbox"/><label for="MGT-212">MGT-212</label></div>
+<div class="course"><input data-course="MGT-314" id="MGT-314" type="checkbox"/><label for="MGT-314">MGT-314</label></div>
+<div class="course"><input data-course="MGT-351" id="MGT-351" type="checkbox"/><label for="MGT-351">MGT-351</label></div>
+<div class="course"><input data-course="MGT-368" id="MGT-368" type="checkbox"/><label for="MGT-368">MGT-368</label></div>
+<div class="course"><input data-course="MGT-489" id="MGT-489" type="checkbox"/><label for="MGT-489">MGT-489</label></div>
+<div class="course"><input data-course="FIN-254" id="FIN-254" type="checkbox"/><label for="FIN-254">FIN-254</label></div>
+<div class="course"><input data-course="MKT-202" id="MKT-202" type="checkbox"/><label for="MKT-202">MKT-202</label></div>
+<div class="course"><input data-course="MIS-207" id="MIS-207" type="checkbox"/><label for="MIS-207">MIS-207</label></div>
+<div class="course"><input data-course="LAW-200" id="LAW-200" type="checkbox"/><label for="LAW-200">LAW-200</label></div>
+<div class="course"><input data-course="INB-372" id="INB-372" type="checkbox"/><label for="INB-372">INB-372</label></div>
+</div>
+<div style="margin-top:12px">
+<div class="progress-line"><i class="bar-anim" id="bbaBar"></i></div>
+</div>
+</section>
+<!-- School Core -->
+<section class="card sw-school">
+<div class="head">
+<div>
+<h3>📗 School Core</h3>
+<div class="sub">21 credits</div>
+</div>
+<div style="text-align:right">
+<div class="sub">Done <strong id="schoolDone">0</strong>/<span id="schoolTotal">8</span></div>
+<div class="sub">% <span id="schoolPct">0</span></div>
+</div>
+</div>
+<div class="course-list" id="schoolList">
+<div class="course"><input data-course="BUS-172" id="BUS-172" type="checkbox"/><label for="BUS-172">BUS-172</label></div>
+<div class="course"><input data-course="BUS-173" id="BUS-173" type="checkbox"/><label for="BUS-173">BUS-173</label></div>
+<div class="course"><input data-course="BUS-135" id="BUS-135" type="checkbox"/><label for="BUS-135">BUS-135</label></div>
+<div class="course"><input data-course="BUS-112" id="BUS-112" type="checkbox"/><label for="BUS-112">BUS-112</label></div>
+<div class="course"><input data-course="BUS-251" id="BUS-251" type="checkbox"/><label for="BUS-251">BUS-251</label></div>
+<div class="course"><input data-course="ECO-101" id="ECO-101" type="checkbox"/><label for="ECO-101">ECO-101</label></div>
+<div class="course"><input data-course="ECO-104" id="ECO-104" type="checkbox"/><label for="ECO-104">ECO-104</label></div>
+<div class="course"><input data-course="MIS-107" id="MIS-107" type="checkbox"/><label for="MIS-107">MIS-107</label></div>
+</div>
+<div style="margin-top:12px">
+<div class="progress-line"><i class="bar-anim" id="schoolBar"></i></div>
+</div>
+</section>
+<!-- Major -->
+<section class="card sw-major">
+<div class="head">
+<div>
+<h3>📕 Major Courses</h3>
+<div class="sub">18 credits (4 major + 2 major-elective)</div>
+</div>
+<div style="text-align:right">
+<div class="sub">Done <strong id="majorDone">0</strong>/<span id="majorTotal">6</span></div>
+<div class="sub">% <span id="majorPct">0</span></div>
+</div>
+</div>
+<div class="course-list" id="majorList">
+<div class="course"><input data-course="MAJ-1" id="MAJ-1" type="checkbox"/><input id="MAJ-1-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Major Course 1"/></div>
+<div class="course"><input data-course="MAJ-2" id="MAJ-2" type="checkbox"/><input id="MAJ-2-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Major Course 2"/></div>
+<div class="course"><input data-course="MAJ-3" id="MAJ-3" type="checkbox"/><input id="MAJ-3-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Major Course 3"/></div>
+<div class="course"><input data-course="MAJ-4" id="MAJ-4" type="checkbox"/><input id="MAJ-4-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Major Course 4"/></div>
+<div class="course"><input data-course="MAJ-5" id="MAJ-5" type="checkbox"/><input id="MAJ-5-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Major Elective 1"/></div>
+<div class="course"><input data-course="MAJ-6" id="MAJ-6" type="checkbox"/><input id="MAJ-6-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Major Elective 2"/></div>
+</div>
+<div style="margin-top:12px">
+<div class="progress-line"><i class="bar-anim" id="majorBar"></i></div>
+</div>
+</section>
+<!-- Open Elective -->
+<section class="card sw-elective">
+<div class="head">
+<div>
+<h3>🎨 Open Electives</h3>
+<div class="sub">09 credits — choose any 3</div>
+</div>
+<div style="text-align:right">
+<div class="sub">Done <strong id="openDone">0</strong>/<span id="openTotal">3</span></div>
+<div class="sub">% <span id="openPct">0</span></div>
+</div>
+</div>
+<div class="course-list" id="openList">
+<div class="course"><input data-course="OE-1" id="OE-1" type="checkbox"/><input id="OE-1-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Open Elective 1"/></div>
+<div class="course"><input data-course="OE-2" id="OE-2" type="checkbox"/><input id="OE-2-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Open Elective 2"/></div>
+<div class="course"><input data-course="OE-3" id="OE-3" type="checkbox"/><input id="OE-3-name" placeholder="Type course name" style="flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;" type="text" value="Open Elective 3"/></div>
+</div>
+<div style="margin-top:12px">
+<div class="progress-line"><i class="bar-anim" id="openBar"></i></div>
+</div>
+</section>
+</div>
+</div>
+<!-- Right column -->
+<aside class="right">
+<div class="panel">
+<div style="text-align:center">
+<h3 style="margin:6px 0 2px">Overall Progress</h3>
+<div class="big-circle">
+<svg height="170" viewbox="0 0 120 120" width="170">
+<defs>
+<lineargradient id="gradAll" x1="0%" x2="100%"><stop offset="0%" stop-color="#2b9edb"></stop><stop offset="100%" stop-color="#ff6b80"></stop></lineargradient>
+</defs>
+<circle cx="60" cy="60" fill="none" r="50" stroke="rgba(255,255,255,0.06)" stroke-width="12"></circle>
+<circle cx="60" cy="60" fill="none" id="progressCircle" r="50" stroke="url(#gradAll)" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" stroke-width="12"></circle>
+</svg>
+</div>
+<div class="pct" id="overallPct">0% complete</div>
+<div class="meta">
+<div class="chip">Completed <strong id="totalDone">0</strong></div>
+<div class="chip">Total <strong id="totalAll">0</strong></div>
+</div>
+<div class="controls">
+<button class="btn" id="markAll">Mark all</button>
+<button class="btn" id="clearAll">Clear</button>
+<button class="btn" id="saveBtn">Save</button>
+<button class="btn" id="loadBtn">Load</button>
+<button class="btn" id="exportBtn">Export</button>
+<button class="btn" id="importBtn">Import</button>
+<button class="btn primary" id="printBtn">Print</button>
+</div>
+<div style="margin-top:10px; color:var(--muted); font-size:13px">Tip: Use search to quickly find course codes. Click a course to toggle completion. Your progress is saved locally.</div>
+</div>
+</div>
+<div style="height:12px"></div>
+<div class="panel" style="text-align:center">
+<h4 style="margin:6px 0">Group Summary</h4>
+<div style="display:grid; gap:8px; margin-top:8px">
+<div class="chip">GED: <strong id="sG">0</strong>/<span id="sGtot">0</span></div>
+<div class="chip">Core: <strong id="sB">0</strong>/<span id="sBtot">0</span></div>
+<div class="chip">School: <strong id="sS">0</strong>/<span id="sStot">0</span></div>
+<div class="chip">Major: <strong id="sM">0</strong>/<span id="sMtot">0</span></div>
+<div class="chip">Open Electives: <strong id="sO">0</strong>/<span id="sOtot">0</span></div>
+</div>
+</div>
+<footer style="margin-top:12px; color:var(--muted); font-size:12px; text-align:center">Built for your NSU BBA map • Edit the HTML to change course labels</footer>
+</aside>
+</div>
+<div style="text-align:center; margin:16px 0 6px;">
+<button id="saveWithDataBtn" style="padding:10px 16px; font-size:15px; border-radius:10px;">💾 Save with Data</button>
+</div>
+<script>
+    (function(){
+      var btn = document.getElementById('saveWithDataBtn');
+      if(btn){
+        btn.onclick = function(){
+          // If localStorage is blocked, show tip
+          try{
+            const test='__bbatest__'; localStorage.setItem(test,'1'); localStorage.removeItem(test);
+          }catch(e){
+            alert('Saving is blocked in this preview. Please open the file in your browser (Chrome/Safari) and try again.');
+            return;
+          }
+          // Collect the existing HTML and embed the current state so the file carries progress
+          var html = document.documentElement.outerHTML;
+          var data = localStorage.getItem('modern_bba_course_tracker_v1') || '';
+          var injected = html.replace('</body>', '<script>localStorage.setItem("modern_bba_course_tracker_v1", ' + JSON.stringify(data) + ');</'+'script></body>');
+          var blob = new Blob([injected], {type:'text/html'});
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'bba_course_tracker_with_data.html';
+          a.click();
+          setTimeout(function(){URL.revokeObjectURL(a.href);}, 500);
+        };
+      }
+    })();
+    </script>
+<!-- hidden file input -->
+<input accept="application/json" id="fileInput" style="display:none" type="file"/>
+<script>
+const STORAGE_KEY = 'modern_bba_course_tracker_v1';
+
+const dataModel = [
+  { id:'GED', items:[
+    {id:'ENG-103', label:'ENG-103'}, {id:'ENG-105', label:'ENG-105'}, {id:'ENG-102', label:'ENG-102'}, {id:'BEN-205', label:'BEN-205'}, {id:'PHI-401', label:'PHI-401'}, {id:'HIS-103', label:'HIS-103'},
+    {id:'LAB-1', label:'Lab 1'}, {id:'LAB-2', label:'Lab 2'}, {id:'LAB-3', label:'Lab 3'},
+    {id:'HIS-101', label:'HIS-101'}, {id:'HIS-102', label:'HIS-102'}, {id:'HIS-202', label:'HIS-202'}, {id:'HIS-205', label:'HIS-205'},
+    {id:'BIO-103', label:'BIO-103'}, {id:'ENV-107', label:'ENV-107'}, {id:'PBH-101', label:'PBH-101'}, {id:'PSY-101', label:'PSY-101'}, {id:'CHE-101', label:'CHE-101'},
+    {id:'POL-101', label:'POL-101'}, {id:'POL-104', label:'POL-104'}, {id:'PAD-201', label:'PAD-201'},
+    {id:'SOC-101', label:'SOC-101'}, {id:'GEO-205', label:'GEO-205'}, {id:'ANT-101', label:'ANT-101'}
+  ]},
+  { id:'BBAcore', items:[
+    {id:'ACT-201', label:'ACT-201'}, {id:'ACT-202', label:'ACT-202'}, {id:'MGT-212', label:'MGT-212'}, {id:'MGT-314', label:'MGT-314'}, {id:'MGT-351', label:'MGT-351'}, {id:'MGT-368', label:'MGT-368'}, {id:'MGT-489', label:'MGT-489'}, {id:'FIN-254', label:'FIN-254'}, {id:'MKT-202', label:'MKT-202'}, {id:'MIS-207', label:'MIS-207'}, {id:'LAW-200', label:'LAW-200'}, {id:'INB-372', label:'INB-372'}
+  ]},
+  { id:'SchoolCore', items:[
+    {id:'BUS-172', label:'BUS-172'}, {id:'BUS-173', label:'BUS-173'}, {id:'BUS-135', label:'BUS-135'}, {id:'BUS-112', label:'BUS-112'}, {id:'BUS-251', label:'BUS-251'}, {id:'ECO-101', label:'ECO-101'}, {id:'ECO-104', label:'ECO-104'}, {id:'MIS-107', label:'MIS-107'}
+  ]},
+  { id:'Major', items:[
+    {id:'MAJ-1', label:'Major Course 1'}, {id:'MAJ-2', label:'Major Course 2'}, {id:'MAJ-3', label:'Major Course 3'}, {id:'MAJ-4', label:'Major Course 4'}, {id:'MAJ-5', label:'Major Elective 1'}, {id:'MAJ-6', label:'Major Elective 2'}
+  ]},
+  { id:'OpenElective', items:[{id:'OE-1', label:'Open Elective 1'}, {id:'OE-2', label:'Open Elective 2'}, {id:'OE-3', label:'Open Elective 3'}]}
+];
+
+// Helpers
+
+// Save text inputs for OpenElectives
+function readCustomNames(){ 
+  const names={}; 
+  dataModel.forEach(section=>{ 
+    if(section.id==='OpenElective' || section.id==='Major'){ 
+      section.items.forEach(it=>{ 
+        const el=document.getElementById(it.id+'-name'); 
+        if(el && el.value.trim()) names[it.id+'-name']=el.value.trim(); 
+      }); 
+    } 
+  }); 
+  return names; 
+}
+function applyCustomNames(state){ 
+  Object.keys(state||{}).forEach(k=>{ 
+    const el=document.getElementById(k); 
+    if(el) el.value=state[k]; 
+  }); 
+}
+
+const $ = s => document.querySelector(s);
+const $all = s => Array.from(document.querySelectorAll(s));
+
+function buildUI(){
+  // fill lists
+  dataModel.forEach(section=>{
+    const target = {
+      GED:'#gedList', BBAcore:'#bbaList', SchoolCore:'#schoolList', Major:'#majorList', OpenElective:'#openList'
+    }[section.id];
+    const container = $(target);
+    if(!container) return;
+    section.items.forEach(it=>{
+      const row = document.createElement('div'); row.className='course';
+      if(section.id==='OpenElective' || section.id==='Major'){
+        row.innerHTML = `<input type='checkbox' id='${it.id}' data-course='${it.id}' />`
+          + `<input type='text' id='${it.id}-name' placeholder='Type course name' `
+          + `style='flex:1; padding:4px 6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:inherit;' />`;
+      } else {
+        row.innerHTML = `<input type='checkbox' id='${it.id}' data-course='${it.id}' /><label for='${it.id}'>${it.label}</label>`;
+      }
+      container.appendChild(row);
+    });
+    // totals
+    const totId = {'GED':'#gedTotal','BBAcore':'#bbaTotal','SchoolCore':'#schoolTotal','Major':'#majorTotal','OpenElective':'#openTotal'}[section.id];
+    if($(totId)) {
+      let displayTotal = section.items.length;
+      if(section.id==='GED') displayTotal = 14;
+      $(totId).textContent = displayTotal;
+    }
+  });
+}
+
+function loadState(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(e){return{}} }
+function saveState(state){ const merged={...state, ...readCustomNames()}; localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); }
+function getAllIds(){ return dataModel.flatMap(s=>s.items.map(i=>i.id)); }
+
+function applyState(state){ getAllIds().forEach(id=>{ const el = document.getElementById(id); if(el) el.checked = !!state[id]; }); applyCustomNames(state); }
+function readState(){ const s={}; getAllIds().forEach(id=>{ const el=document.getElementById(id); if(el && el.checked) s[id]=true; }); return s; }
+
+function updateUI(){ const state = readState();
+  // per section counts
+  dataModel.forEach(section=>{
+    const done = section.items.reduce((a,it)=> a + (state[it.id]?1:0),0);
+    const totalCap = section.id==='GED' ? 14 : section.items.length;
+    const total = totalCap;
+    const pct = total? Math.round(Math.min(done,total)/total*100):0;
+    const ids = { 'GED':['#gedDone','#gedPct','#gedBar'], 'BBAcore':['#bbaDone','#bbaPct','#bbaBar'], 'SchoolCore':['#schoolDone','#schoolPct','#schoolBar'], 'Major':['#majorDone','#majorPct','#majorBar'], 'OpenElective':['#openDone','#openPct','#openBar'] }[section.id];
+    if(ids){ $(ids[0]).textContent = Math.min(done, total); $(ids[1]).textContent = pct; $(ids[2]).style.width = pct + '%'; }
+  });
+  const totalDone = Object.keys(state).length;
+  const totalAll = getAllIds().length;
+  $('#totalDone').textContent = totalDone; $('#totalAll').textContent = totalAll; $('#overallPct').textContent = Math.round(totalAll? (totalDone/totalAll*100):0) + '% complete';
+  // circle
+  const pct = totalAll? Math.round(totalDone/totalAll*100) : 0;
+  const circle = document.getElementById('progressCircle');
+  const circumference = 2 * Math.PI * 50; // r=50
+  const offset = circumference - (pct/100) * circumference;
+  circle.style.transition = 'stroke-dashoffset .7s cubic-bezier(.18,.9,.32,1)';
+  circle.style.strokeDashoffset = offset;
+  // summary chips
+  $('#sG').textContent = $('#gedDone').textContent; $('#sGtot').textContent = $('#gedTotal').textContent;
+  $('#sB').textContent = $('#bbaDone').textContent; $('#sBtot').textContent = $('#bbaTotal').textContent;
+  $('#sS').textContent = $('#schoolDone').textContent; $('#sStot').textContent = $('#schoolTotal').textContent;
+  $('#sM').textContent = $('#majorDone').textContent; $('#sMtot').textContent = $('#majorTotal').textContent;
+  $('#sO').textContent = $('#openDone').textContent; $('#sOtot').textContent = $('#openTotal').textContent;
+}
+
+function attach(){
+  // checkbox changes
+  document.addEventListener('change', e=>{
+    if(e.target && e.target.matches('input[data-course]')){
+      const s = readState(); saveState(s); updateUI();
+    }
+  });
+
+  // mark all / clear
+  $('#markAll').addEventListener('click', ()=>{ getAllIds().forEach(id=>{ const el=document.getElementById(id); if(el) el.checked=true; }); saveState(readState()); updateUI(); });
+  $('#clearAll').addEventListener('click', ()=>{ getAllIds().forEach(id=>{ const el=document.getElementById(id); if(el) el.checked=false; }); saveState({}); updateUI(); });
+
+  // export
+  $('#exportBtn').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify({savedAt:new Date().toISOString(), state: readState()})], {type:'application/json'});
+    const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='bba_courses_export.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
+
+  // import
+  $('#importBtn').addEventListener('click', ()=>{ $('#fileInput').click(); });
+  $('#fileInput').addEventListener('change', e=>{
+    const f = e.target.files && e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload = ev=>{
+      try{ const parsed = JSON.parse(ev.target.result); const raw = parsed.state || parsed; const allowed = getAllIds(); const filtered={}; Object.keys(raw||{}).forEach(k=>{ if(allowed.includes(k)) filtered[k]=true; }); saveState(filtered); applyState(filtered); updateUI(); alert('Imported progress.'); }
+      catch(err){ alert('Invalid file'); }
+    }; r.readAsText(f); e.target.value='';
+  });
+
+  // print
+  $('#printBtn').addEventListener('click', ()=>window.print());
+
+  // manual save/load (explicit buttons)
+  const flash = (msg)=>{ try{ alert(msg); }catch(e){} };
+  $('#saveBtn').addEventListener('click', ()=>{ saveState(readState()); flash('Saved to this device.'); });
+  $('#loadBtn').addEventListener('click', ()=>{ const s = loadState(); applyState(s); updateUI(); flash('Loaded your last save from this device.'); });
+
+  // search
+  $('#searchInput').addEventListener('input', e=>{
+    const q = e.target.value.trim().toLowerCase(); if(!q){ $all('.course').forEach(el=>el.style.display='flex'); return; }
+    $all('.course').forEach(el=>{
+      const text = el.innerText.toLowerCase(); el.style.display = text.includes(q)? 'flex' : 'none';
+    });
+  });
+
+}
+
+function init(){ buildUI(); attach(); const state = loadState(); applyState(state); updateUI();
+  // set initial dasharray
+  const circle = document.getElementById('progressCircle'); const circumference = 2 * Math.PI * 50; circle.style.strokeDasharray = circumference; circle.style.strokeDashoffset = circumference;
+}
+init();
+</script>
+<div style="margin-top:20px; text-align:center; font-size:13px; letter-spacing:2px; font-weight:700; color:#7b6bff; text-transform:uppercase; opacity:0.8;">
+  BY ZABIR
+</div>
+<script>
+(function(){
+  function storageWorks(){
+    try{
+      const x='__test__'+Math.random(); localStorage.setItem(x,x); localStorage.removeItem(x); return true;
+    }catch(e){ return false; }
+  }
+  const isWhatsApp = /WhatsApp/i.test(navigator.userAgent);
+  const blocked = !storageWorks();
+  if(isWhatsApp || blocked){
+    var el = document.getElementById('previewWarning');
+    if(el) el.style.display = 'block';
+  }
+  var btn = document.getElementById('howToOpenBtn');
+  if(btn){
+    btn.onclick = function(){
+      alert('Download the file, then:\n\n• Android: open from Downloads with Chrome\n• iPhone: tap Share → Save to Files → open in Safari/Chrome\n\nOpening inside WhatsApp preview will not allow saving.');
+    };
+  }
+})();
+</script>
+<script id="embeddedState" type="application/json">{"checked": [], "names": {}}</script>
+<script>
+(function(){
+  // Helpers (no dependency on localStorage required)
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const STORAGE_KEY = 'modern_bba_course_tracker_v1';
+
+  function getAllIds(){
+    return Array.from(document.querySelectorAll('input[data-course]')).map(el=>el.id);
+  }
+  function readFromDOM(){
+    const checked = [];
+    $$('input[data-course]').forEach(el=>{ if(el.checked) checked.push(el.id); });
+    const names = {};
+    $$('input[id$="-name"]').forEach(el=>{ if(el.value.trim()) names[el.id] = el.value.trim(); });
+    return {checked, names};
+  }
+  function applyToDOM(state){
+    const set = new Set(state.checked||[]);
+    $$('input[data-course]').forEach(el=>{ el.checked = set.has(el.id); });
+    Object.entries(state.names||{}).forEach(([k,v])=>{ const el = document.getElementById(k); if(el) el.value = v; });
+  }
+  function updateUI(){
+    const idsBySection = {
+      GED: Array.from(document.querySelectorAll('#gedList input[data-course]')).map(el=>el.id),
+      BBAcore: Array.from(document.querySelectorAll('#bbaList input[data-course]')).map(el=>el.id),
+      SchoolCore: Array.from(document.querySelectorAll('#schoolList input[data-course]')).map(el=>el.id),
+      Major: Array.from(document.querySelectorAll('#majorList input[data-course]')).map(el=>el.id),
+      OpenElective: Array.from(document.querySelectorAll('#openList input[data-course]')).map(el=>el.id),
+    };
+    const state = readFromDOM();
+    function sectionUpdate(key, doneId, totalId, pctId, barId, cap){
+      const done = state.checked.filter(id=>idsBySection[key].includes(id)).length;
+      const total = cap ?? idsBySection[key].length;
+      const pct = total? Math.round(Math.min(done,total)/total*100):0;
+      document.getElementById(doneId).textContent = Math.min(done,total);
+      document.getElementById(totalId).textContent = total;
+      document.getElementById(pctId).textContent = pct;
+      document.getElementById(barId).style.width = pct + '%';
+    }
+    sectionUpdate('GED','gedDone','gedTotal','gedPct','gedBar',14);
+    sectionUpdate('BBAcore','bbaDone','bbaTotal','bbaPct','bbaBar');
+    sectionUpdate('SchoolCore','schoolDone','schoolTotal','schoolPct','schoolBar');
+    sectionUpdate('Major','majorDone','majorTotal','majorPct','majorBar');
+    sectionUpdate('OpenElective','openDone','openTotal','openPct','openBar');
+
+    const totalAll = getAllIds().length;
+    const totalDone = state.checked.length;
+    $('#totalDone').textContent = totalDone;
+    $('#totalAll').textContent = totalAll;
+    const pct = totalAll? Math.round(totalDone/totalAll*100):0;
+    $('#overallPct').textContent = pct + '% complete';
+    const circle = document.getElementById('progressCircle');
+    if(circle){
+      const circumference = 2 * Math.PI * 50;
+      circle.style.strokeDasharray = circumference;
+      circle.style.transition = 'stroke-dashoffset .5s ease';
+      const offset = circumference - (pct/100) * circumference;
+      circle.style.strokeDashoffset = offset;
+    }
+  }
+
+  // Try to load initial state from localStorage, then embeddedState JSON, else empty.
+  function loadInitialState(){
+    try{
+      const s = localStorage.getItem(STORAGE_KEY);
+      if(s){ return JSON.parse(s); }
+    }catch(e){ /* ignored */ }
+    try{
+      const node = document.getElementById('embeddedState');
+      if(node && node.textContent){
+        return JSON.parse(node.textContent);
+      }
+    }catch(e){ /* ignored */ }
+    return {checked:[], names:{}};
+  }
+
+  function saveToLocalStorage(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(readFromDOM()));
+      alert('Saved to this device.');
+    }catch(e){
+      alert('Saving to this device is blocked in this preview. Use Save with Data or open in Chrome/Safari.');
+    }
+  }
+
+  function loadFromLocalStorage(){
+    try{
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      applyToDOM(s); updateUI();
+      alert('Loaded from this device.');
+    }catch(e){
+      alert('Loading from this device is blocked in this preview.');
+    }
+  }
+
+  // Export current DOM state (no localStorage needed)
+  function exportJSON(){
+    const json = JSON.stringify({state: readFromDOM(), savedAt: new Date().toISOString()}, null, 2);
+    const blob = new Blob([json], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'bba_courses_export.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 500);
+  }
+
+  // Import json to DOM
+  function importJSON(){
+    const inp = document.getElementById('fileInput');
+    inp.onchange = (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if(!f) return;
+      const r = new FileReader();
+      r.onload = ev=>{
+        try{
+          const parsed = JSON.parse(ev.target.result);
+          const state = parsed.state || parsed;
+          applyToDOM(state); updateUI();
+          try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(_){}
+          alert('Imported.');
+        }catch(err){
+          alert('Invalid JSON.');
+        }
+      };
+      r.readAsText(f);
+      e.target.value='';
+    };
+    inp.click();
+  }
+
+  // Save-with-data: regenerate HTML with embedded state AND statically pre-check boxes
+  function saveWithData(){
+    const state = readFromDOM();
+    // clone document
+    const html = document.documentElement.outerHTML;
+    // Inject embedded state JSON (replace existing)
+    const injected = html.replace(/<script id="embeddedState" type="application\/json">[\s\S]*?<\/script>/,
+      '<script id="embeddedState" type="application/json">'+JSON.stringify(state).replace(/</g,'\u003c')+'</script>');
+    // Pre-check inputs in the static HTML for previews
+    const set = new Set(state.checked);
+    let updated = injected.replace(/(<input[^>]*data-course=['"]([^'"]+)['"][^&gt;]*)(&gt;)/g, function(_, pre, id, end){
+      if(set.has(id) &amp;&amp; !/checked/.test(pre)) return pre + ' checked' + end;
+      return pre + end;
+    });
+    // Also set text inputs values
+    Object.keys(state.names||{}).forEach(function(k){
+      const val = state.names[k].replace(/&amp;/g,'&amp;').replace(/"/g,'"').replace(/]*id=["\']'+k+'["\'][^&gt;]*value=["\'][^&gt;]*)(&gt;)');
+      if(re.test(updated)){
+        updated = updated.replace(re, '$1$2'); // ensure structure
+      }
+      const re2 = new RegExp('(<input[^>]*id=["\']'+k+'["\'][^&gt;]*)(&gt;)');
+      updated = updated.replace(re2, '$1 value="'+val+'"$2');
+    });
+    const blob = new Blob([updated], {type:'text/html'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'bba_course_tracker_with_data.html';
+    a.click();
+    setTimeout(()=&gt;URL.revokeObjectURL(a.href), 700);
+  }
+
+  // Wire up existing buttons (if present)
+  const bind = (id, fn)=&gt;{ const el = document.getElementById(id); if(el) el.onclick = fn; }
+
+  bind('saveBtn', saveToLocalStorage);
+  bind('loadBtn', loadFromLocalStorage);
+  bind('exportBtn', exportJSON);
+  bind('importBtn', importJSON);
+  bind('saveWithDataBtn', saveWithData);
+
+  // Live updates
+  document.addEventListener('change', function(e){
+    if(e.target &amp;&amp; e.target.matches('input[data-course], input[id$="-name"]')){
+      updateUI();
+      // best effort cache
+      try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(readFromDOM())); }catch(_){}
+    }
+  });
+
+  // Initialize from best source
+  applyToDOM(loadInitialState());
+  updateUI();
+})();
+
+</input[^></input[^></body>
+</html>
